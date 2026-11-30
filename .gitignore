@@ -1,0 +1,6 @@
+# Local Gemini API key configuration (never commit to public GitHub)
+geminiConfig.local.js
+*.local.js
+.env
+.env.local
+node_modules/

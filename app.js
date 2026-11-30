@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const navTabs = document.querySelectorAll('[data-tab-target]');
   const tabPanels = document.querySelectorAll('.tab-panel');
 
-  // --- Unified Safe API Helper (Static Hosting + Backend Resilient) ---
+  // --- Unified Safe API Helper (Gemini AI + Static ClientEngine Fallback) ---
   async function safeApiCall(url, method = 'GET', data = null) {
     if (window.ClientEngine && typeof window.ClientEngine.handleApiRoute === 'function') {
       try {
@@ -99,6 +99,9 @@ document.addEventListener('DOMContentLoaded', () => {
           body: data ? (typeof data === 'string' ? data : JSON.stringify(data)) : null
         });
         if (routeRes && routeRes.data) {
+          if (method === 'POST' && window.GeminiEngine && typeof window.GeminiEngine.analyzeWithFallback === 'function') {
+            return await window.GeminiEngine.analyzeWithFallback(url, data || {}, routeRes.data);
+          }
           return routeRes.data;
         }
       } catch (err) {
@@ -125,6 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupLanguageSelector();
     setupVoiceControls();
     setupDemoPresets();
+    setupGeminiModal();
     setupForms();
     setupIncidentSolver();
     setupComplaintGenerator();
@@ -133,6 +137,126 @@ document.addEventListener('DOMContentLoaded', () => {
     loadLiveStats();
     loadHelplinesDirectory();
     updateUiLanguage(currentLang);
+  }
+
+  function updateEngineBadge(elementId, engineText) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    const label = engineText || 'Local Heuristic Engine';
+    const isGemini = label.startsWith('Gemini AI');
+    el.textContent = isGemini ? `⚡ ${label}` : `🛡️ ${label}`;
+    el.classList.toggle('gemini-active', isGemini);
+  }
+
+  function setupGeminiModal() {
+    const modal = document.getElementById('geminiModal');
+    const openBtn = document.getElementById('openGeminiBtn');
+    const closeBtn = document.getElementById('closeGeminiModalBtn');
+    const statusDot = document.getElementById('geminiStatusDot');
+    const statusBox = document.getElementById('geminiStatusBox');
+    const form = document.getElementById('geminiConfigForm');
+    const keyInput = document.getElementById('geminiApiKeyInput');
+    const modelSelect = document.getElementById('geminiModelSelect');
+    const toggleVisBtn = document.getElementById('toggleGeminiKeyVisBtn');
+    const clearBtn = document.getElementById('clearGeminiBtn');
+
+    const refreshStatus = (customMessage = '', statusClass = '') => {
+      if (!window.GeminiEngine) return;
+      const cfg = window.GeminiEngine.getConfig();
+      const active = Boolean(cfg.apiKey);
+      if (statusDot) statusDot.classList.toggle('active', active);
+      if (modelSelect && cfg.model) modelSelect.value = cfg.model;
+      if (keyInput) {
+        if (cfg.source === 'localStorage') {
+          keyInput.value = cfg.apiKey;
+        } else if (cfg.source === 'geminiConfig.local.js') {
+          keyInput.value = '';
+          keyInput.placeholder = 'Loaded from geminiConfig.local.js (leave blank to keep)';
+        } else {
+          keyInput.placeholder = 'AIza... or AQ...';
+        }
+      }
+      if (statusBox) {
+        statusBox.className = `gemini-status-box${statusClass ? ' ' + statusClass : (active ? ' ok' : '')}`;
+        if (customMessage) {
+          statusBox.textContent = customMessage;
+        } else if (active) {
+          statusBox.textContent = `Active (${cfg.model}) via ${cfg.source}. Ready for AI verification.`;
+        } else {
+          statusBox.textContent = 'No API key set. Currently using the built-in Local Heuristic Engine.';
+        }
+      }
+    };
+
+    refreshStatus();
+    window.addEventListener('gemini-config-loaded', () => refreshStatus());
+
+    const openModal = () => {
+      refreshStatus();
+      if (modal) modal.classList.add('active');
+    };
+    const closeModal = () => {
+      if (modal) modal.classList.remove('active');
+    };
+
+    if (openBtn) openBtn.addEventListener('click', openModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+    }
+
+    if (toggleVisBtn && keyInput) {
+      toggleVisBtn.addEventListener('click', () => {
+        const isPassword = keyInput.type === 'password';
+        keyInput.type = isPassword ? 'text' : 'password';
+        toggleVisBtn.textContent = isPassword ? 'Hide' : 'Show';
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!window.GeminiEngine) return;
+        const apiKey = keyInput ? keyInput.value.trim() : '';
+        const model = (modelSelect && modelSelect.value.trim()) || 'gemini-3.8-flash';
+        window.GeminiEngine.saveConfig(apiKey, model);
+
+        if (!window.GeminiEngine.isConfigured()) {
+          refreshStatus('Cleared browser key. No API key is active.', '');
+          return;
+        }
+
+        const saveBtn = document.getElementById('saveGeminiBtn');
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Testing...';
+        }
+        refreshStatus('Testing Gemini API connection...', '');
+        try {
+          const testRes = await window.GeminiEngine.testConnection(apiKey || window.GeminiEngine.getConfig().apiKey, model);
+          const activeModel = (testRes && testRes.modelUsed) || model;
+          refreshStatus(`Connected! Gemini (${activeModel}) verified and active.`, 'ok');
+        } catch (err) {
+          refreshStatus(`Key saved, but test failed: ${err.message}`, 'err');
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save & Test Key';
+          }
+        }
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        if (!window.GeminiEngine) return;
+        window.GeminiEngine.clearConfig();
+        if (keyInput) keyInput.value = '';
+        refreshStatus();
+      });
+    }
   }
 
   // --- Navigation ---
@@ -603,6 +727,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (imageForm) {
+      const readFileAsBase64 = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+          resolve({ base64, mimeType: file.type || 'image/png' });
+        };
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.readAsDataURL(file);
+      });
+
       imageForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const extractedText = imageOcrText ? imageOcrText.value.trim() : '';
@@ -614,10 +749,18 @@ document.addEventListener('DOMContentLoaded', () => {
         showLoading('Analyzing Image & Payment Integrity...');
         try {
           const filename = selectedImageFile ? selectedImageFile.name : 'screenshot.png';
-          const result = await safeApiCall('/api/verify/image', 'POST', {
+          const payload = {
             extractedText: extractedText || `Screenshot file: ${filename}. Analysis of visual payment proof.`,
             fileMeta: { filename }
-          });
+          };
+          if (selectedImageFile) {
+            const imgData = await readFileAsBase64(selectedImageFile);
+            if (imgData.base64) {
+              payload.imageBase64 = imgData.base64;
+              payload.imageMimeType = imgData.mimeType;
+            }
+          }
+          const result = await safeApiCall('/api/verify/image', 'POST', payload);
           renderResult(result, 'IMAGE');
         } catch (err) {
           console.error(err);
@@ -707,10 +850,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // 3. Category Tag
+    // 3. Category Tag & Engine Badge
     if (scamCategoryTag) {
       scamCategoryTag.textContent = result.scamType || result.spamCategory || result.qrType || 'Phishing Analysis';
     }
+    updateEngineBadge('resultEngineBadge', result.engineUsed);
 
     // 4. Red Flags List
     if (redFlagsContainer) {
@@ -719,13 +863,19 @@ document.addEventListener('DOMContentLoaded', () => {
         result.redFlags.forEach(flag => {
           const item = document.createElement('div');
           item.className = 'red-flag-item';
-          item.innerHTML = `
-            <div class="red-flag-icon">⚠️</div>
-            <div class="red-flag-content">
-              <strong>${flag.title}</strong>
-              <p>${flag.description}</p>
-            </div>
-          `;
+          const iconEl = document.createElement('div');
+          iconEl.className = 'red-flag-icon';
+          iconEl.textContent = '⚠️';
+          const contentEl = document.createElement('div');
+          contentEl.className = 'red-flag-content';
+          const titleEl = document.createElement('strong');
+          titleEl.textContent = flag.title || '';
+          const descEl = document.createElement('p');
+          descEl.textContent = flag.description || '';
+          contentEl.appendChild(titleEl);
+          contentEl.appendChild(descEl);
+          item.appendChild(iconEl);
+          item.appendChild(contentEl);
           redFlagsContainer.appendChild(item);
         });
       } else {
@@ -1037,6 +1187,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const elProb = document.getElementById('incOverallProb');
 
     if (elCat) elCat.textContent = data.detectedCategory || 'Cyber Fraud Incident';
+    updateEngineBadge('incEngineBadge', data.engineUsed);
     if (elLoss) {
       elLoss.textContent = data.hasFinancialLoss
         ? (data.detectedAmount ? `Rs. ${data.detectedAmount}` : 'Financial Transfer Indicated')

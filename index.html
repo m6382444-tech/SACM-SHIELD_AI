@@ -63,6 +63,12 @@
           </select>
         </div>
 
+        <!-- Gemini API Key Config Button -->
+        <button id="openGeminiBtn" class="btn btn-pill-gemini" title="Configure Gemini API Key">
+          <span id="geminiStatusDot" class="gemini-dot"></span>
+          <span>🔑 Gemini API</span>
+        </button>
+
         <!-- Demo Presets Pill Button -->
         <button id="openDemoBtn" class="btn btn-pill-demo">
           <span class="pill-sparkle">✨</span>
@@ -551,7 +557,10 @@
         <div class="card incident-summary-card">
           <div class="incident-header-row">
             <div>
-              <span class="incident-badge" id="incDetectedCategory">Digital Arrest & Extortion</span>
+              <div class="badge-row-inline">
+                <span class="incident-badge" id="incDetectedCategory">Digital Arrest & Extortion</span>
+                <span id="incEngineBadge" class="engine-pill">Local Heuristic Engine</span>
+              </div>
               <h3 class="incident-loss-title">Detected Financial Loss: <span id="incDetectedLoss">Rs. 65,000</span></h3>
             </div>
             <div class="incident-prob-circle">
@@ -923,7 +932,10 @@
       <div class="drawer-header">
         <div class="drawer-title-group">
           <h3 data-i18n="resultTitle">Verification Analysis Result</h3>
-          <span id="scamCategoryTag" class="category-pill">Bank KYC Phishing</span>
+          <div class="badge-row-inline">
+            <span id="scamCategoryTag" class="category-pill">Bank KYC Phishing</span>
+            <span id="resultEngineBadge" class="engine-pill">Local Heuristic Engine</span>
+          </div>
         </div>
         <button id="closeResultDrawerBtn" class="btn-close-drawer" aria-label="Close Result">✕</button>
       </div>
@@ -1052,6 +1064,54 @@
     </div>
   </div>
 
+  <!-- GEMINI API CONFIGURATION MODAL (LOCAL ONLY) -->
+  <div id="geminiModal" class="demo-modal-overlay">
+    <div class="demo-modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>🔑 Gemini API Configuration (Local Testing)</h3>
+          <p>Connect your Gemini API key locally. Keys stay in your browser or gitignored geminiConfig.local.js.</p>
+        </div>
+        <button id="closeGeminiModalBtn" class="btn-close-modal">✕</button>
+      </div>
+
+      <div class="gemini-modal-body">
+        <div id="geminiStatusBox" class="gemini-status-box">
+          Status: <strong>Checking...</strong>
+        </div>
+
+        <form id="geminiConfigForm">
+          <div class="form-group">
+            <label for="geminiApiKeyInput">Gemini API Key:</label>
+            <div class="gemini-input-row">
+              <input type="password" id="geminiApiKeyInput" class="form-control" placeholder="AIza..." autocomplete="off">
+              <button type="button" id="toggleGeminiKeyVisBtn" class="btn btn-secondary btn-sm">Show</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="geminiModelSelect">Gemini Model:</label>
+            <input type="text" id="geminiModelSelect" list="geminiModelOptions" class="form-control" value="gemini-3.8-flash" placeholder="gemini-3.8-flash">
+            <datalist id="geminiModelOptions">
+              <option value="gemini-3.8-flash">gemini-3.8-flash (Recommended)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast Fallback)</option>
+              <option value="gemini-flash-latest">gemini-flash-latest (Latest Alias)</option>
+            </datalist>
+          </div>
+
+          <div class="gemini-modal-actions">
+            <button type="submit" id="saveGeminiBtn" class="btn btn-primary flex-1">Save & Test Key</button>
+            <button type="button" id="clearGeminiBtn" class="btn btn-secondary">Clear Browser Key</button>
+          </div>
+        </form>
+
+        <p class="gemini-security-note">
+          🔒 Security note: Never commit an API key to a public GitHub Pages repository. For local testing, you can either save it here (stored in <code>localStorage</code>) or paste it into <code>geminiConfig.local.js</code> (listed in <code>.gitignore</code>).
+        </p>
+      </div>
+    </div>
+  </div>
+
   <!-- Leaflet Map JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
@@ -1064,5 +1124,15 @@
   <script src="voiceAi.js"></script>
   <script src="mapViewer.js"></script>
   <script src="qrScanner.js"></script>
-  <script src="app.js"></script> </body>
+  <!-- Local-only Gemini API Configuration (loaded only on localhost/file) & Engine -->
+  <script>
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:') {
+      const cfgScript = document.createElement('script');
+      cfgScript.src = 'geminiConfig.local.js?v=6';
+      cfgScript.onload = () => window.dispatchEvent(new Event('gemini-config-loaded'));
+      document.head.appendChild(cfgScript);
+    }
+  </script>
+  <script src="geminiEngine.js?v=6"></script>
+  <script src="app.js?v=6"></script> </body>
 </html>
