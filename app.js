@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let phoneMapViewer = null;
   let qrScannerManager = null;
   let currentResultData = null;
+  let isGeminiOwnerMode = false;
 
   // --- Quiz State ---
   const QUIZ_QUESTIONS = [
@@ -129,6 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupVoiceControls();
     setupDemoPresets();
     setupGeminiModal();
+    setupReviewsSection();
     setupForms();
     setupIncidentSolver();
     setupComplaintGenerator();
@@ -142,8 +144,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateEngineBadge(elementId, engineText) {
     const el = document.getElementById(elementId);
     if (!el) return;
+    const isGemini = Boolean(engineText && engineText.startsWith('Gemini AI'));
+    if (!isGeminiOwnerMode && !isGemini) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'inline-block';
     const label = engineText || 'Local Heuristic Engine';
-    const isGemini = label.startsWith('Gemini AI');
     el.textContent = isGemini ? `⚡ ${label}` : `🛡️ ${label}`;
     el.classList.toggle('gemini-active', isGemini);
   }
@@ -159,6 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const modelSelect = document.getElementById('geminiModelSelect');
     const toggleVisBtn = document.getElementById('toggleGeminiKeyVisBtn');
     const clearBtn = document.getElementById('clearGeminiBtn');
+    const shieldTrigger = document.querySelector('.brand-shield-icon');
 
     const refreshStatus = (customMessage = '', statusClass = '') => {
       if (!window.GeminiEngine) return;
@@ -197,6 +205,15 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const closeModal = () => {
       if (modal) modal.classList.remove('active');
+    };
+
+    const unlockOwnerAccess = (alsoOpenModal = false) => {
+      isGeminiOwnerMode = true;
+      if (openBtn) {
+        openBtn.hidden = false;
+        openBtn.style.display = 'inline-flex';
+      }
+      if (alsoOpenModal) openModal();
     };
 
     if (openBtn) openBtn.addEventListener('click', openModal);
@@ -255,6 +272,153 @@ document.addEventListener('DOMContentLoaded', () => {
         window.GeminiEngine.clearConfig();
         if (keyInput) keyInput.value = '';
         refreshStatus();
+      });
+    }
+
+    // Owner-only unlock triggers (hidden from regular visitors):
+    // 1. URL parameter ?gemini=1 or ?admin=1
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('gemini') === '1' || params.get('admin') === '1') {
+      unlockOwnerAccess(true);
+    }
+
+    // 2. Keyboard shortcut Ctrl+Shift+G
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        unlockOwnerAccess(true);
+      }
+    });
+
+    // 3. 5 quick taps on the header shield icon (mobile friendly)
+    if (shieldTrigger) {
+      let tapCount = 0;
+      let tapTimer = null;
+      shieldTrigger.addEventListener('click', (e) => {
+        tapCount++;
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => { tapCount = 0; }, 2200);
+        if (tapCount >= 5) {
+          e.stopPropagation();
+          tapCount = 0;
+          unlockOwnerAccess(true);
+        }
+      });
+    }
+  }
+
+  // --- Community Reviews & Feedback ---
+  function setupReviewsSection() {
+    const STORAGE_REVIEWS_KEY = 'scamshield_user_reviews';
+    const listEl = document.getElementById('reviewsListContainer');
+    const summaryEl = document.getElementById('reviewsSummaryBadge');
+    const form = document.getElementById('reviewForm');
+    if (!listEl) return;
+
+    const loadReviews = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_REVIEWS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    };
+
+    const saveReviews = (reviews) => {
+      try {
+        localStorage.setItem(STORAGE_REVIEWS_KEY, JSON.stringify(reviews));
+      } catch (e) {}
+    };
+
+    const renderReviews = () => {
+      const reviews = loadReviews();
+      listEl.innerHTML = '';
+
+      if (summaryEl) {
+        if (!reviews.length) {
+          summaryEl.textContent = '0 reviews yet';
+        } else {
+          const avg = reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / reviews.length;
+          summaryEl.textContent = `${reviews.length} review${reviews.length === 1 ? '' : 's'} • ★ ${avg.toFixed(1)}/5`;
+        }
+      }
+
+      if (!reviews.length) {
+        const emptyCard = document.createElement('div');
+        emptyCard.className = 'review-empty-card';
+        emptyCard.textContent = 'No reviews submitted in this browser yet. Run a check and share your honest experience below.';
+        listEl.appendChild(emptyCard);
+        return;
+      }
+
+      reviews.forEach((rev) => {
+        const card = document.createElement('div');
+        card.className = 'review-card';
+
+        const top = document.createElement('div');
+        top.className = 'review-card-top';
+
+        const author = document.createElement('strong');
+        author.textContent = rev.name || 'Anonymous';
+
+        const stars = document.createElement('span');
+        stars.className = 'review-stars';
+        const ratingNum = Math.min(5, Math.max(1, Number(rev.rating) || 5));
+        stars.textContent = '★'.repeat(ratingNum) + '☆'.repeat(5 - ratingNum);
+
+        top.appendChild(author);
+        top.appendChild(stars);
+
+        const meta = document.createElement('div');
+        meta.className = 'review-meta-row';
+        const tag = document.createElement('span');
+        tag.className = 'review-scam-tag';
+        tag.textContent = rev.scamType || 'General Fraud Check';
+        const date = document.createElement('span');
+        date.className = 'review-date';
+        date.textContent = rev.date || '';
+        meta.appendChild(tag);
+        meta.appendChild(date);
+
+        const body = document.createElement('p');
+        body.className = 'review-comment';
+        body.textContent = rev.comment || '';
+
+        card.appendChild(top);
+        card.appendChild(meta);
+        card.appendChild(body);
+        listEl.appendChild(card);
+      });
+    };
+
+    renderReviews();
+
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('reviewNameInput');
+        const typeEl = document.getElementById('reviewScamTypeSelect');
+        const ratingEl = document.getElementById('reviewRatingSelect');
+        const commentEl = document.getElementById('reviewCommentInput');
+
+        const name = nameEl ? nameEl.value.trim() : '';
+        const scamType = typeEl ? typeEl.value : 'General Fraud Check';
+        const rating = ratingEl ? Number(ratingEl.value) : 5;
+        const comment = commentEl ? commentEl.value.trim() : '';
+        if (!name || !comment) return;
+
+        const reviews = loadReviews();
+        reviews.unshift({
+          name,
+          scamType,
+          rating,
+          comment,
+          date: new Date().toLocaleDateString()
+        });
+        saveReviews(reviews.slice(0, 30));
+        form.reset();
+        renderReviews();
       });
     }
   }

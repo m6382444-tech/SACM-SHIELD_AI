@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <!-- App Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -63,8 +63,8 @@
           </select>
         </div>
 
-        <!-- Gemini API Key Config Button -->
-        <button id="openGeminiBtn" class="btn btn-pill-gemini" title="Configure Gemini API Key">
+        <!-- Gemini API Key Config Button (Hidden from regular visitors; owner unlocks via ?gemini=1, Ctrl+Shift+G, or 5 taps on shield) -->
+        <button id="openGeminiBtn" class="btn btn-pill-gemini" title="Configure Gemini API Key" hidden style="display:none;">
           <span id="geminiStatusDot" class="gemini-dot"></span>
           <span>🔑 Gemini API</span>
         </button>
@@ -231,6 +231,96 @@
         <div id="liveReportsTicker" class="reports-ticker-list">
           <!-- Populated dynamically via loadLiveStats() -->
           <div class="ticker-loading">Loading live scam reports...</div>
+        </div>
+      </div>
+
+      <!-- Verifiable Trust & Authenticity Proof -->
+      <div class="section-container">
+        <div class="section-header-flex">
+          <h3 class="section-title">Why ScamShield AI Is Genuine</h3>
+          <span class="trust-verified-pill">✓ Verifiable &amp; Open Source</span>
+        </div>
+        <div class="trust-proof-grid">
+          <div class="trust-proof-card">
+            <span class="trust-icon">🔒</span>
+            <div>
+              <h4>Zero Sensitive Data Asked</h4>
+              <p>We never ask for OTPs, UPI PINs, bank logins, or any payment.</p>
+            </div>
+          </div>
+          <div class="trust-proof-card">
+            <span class="trust-icon">💻</span>
+            <div>
+              <h4>100% Client-Side Privacy</h4>
+              <p>Checks run directly in your browser without saving your messages on our servers.</p>
+            </div>
+          </div>
+          <div class="trust-proof-card">
+            <span class="trust-icon">🏛️</span>
+            <div>
+              <h4>Official Portals Only</h4>
+              <p>Direct links to verified authorities: India 1930 (cybercrime.gov.in), FBI IC3, and Action Fraud UK.</p>
+            </div>
+          </div>
+          <div class="trust-proof-card">
+            <span class="trust-icon">📂</span>
+            <div>
+              <h4>Public Auditable Code</h4>
+              <p>Inspect the full source code on <a href="https://github.com/m6382444-tech/SACM-SHIELD_AI" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Community Reviews & Feedback Section -->
+      <div id="reviewsSection" class="section-container">
+        <div class="section-header-flex">
+          <h3 class="section-title">Community Reviews &amp; Feedback</h3>
+          <span id="reviewsSummaryBadge" class="reviews-summary-pill">0 verified reviews</span>
+        </div>
+
+        <div id="reviewsListContainer" class="reviews-grid">
+          <!-- Populated dynamically from real submitted reviews -->
+        </div>
+
+        <div class="card review-form-card">
+          <h4 class="review-form-title">Share How ScamShield AI Helped You</h4>
+          <form id="reviewForm">
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="reviewNameInput">Your Name or Initials:</label>
+                <input type="text" id="reviewNameInput" class="form-control" placeholder="e.g. Priya S." maxlength="50" required>
+              </div>
+              <div class="form-group flex-1">
+                <label for="reviewScamTypeSelect">Scam Type Prevented / Checked:</label>
+                <select id="reviewScamTypeSelect" class="form-control">
+                  <option value="Bank KYC Phishing">Bank KYC Phishing</option>
+                  <option value="WhatsApp Job / Task Scam">WhatsApp Job / Task Scam</option>
+                  <option value="UPI QR Payment Trap">UPI QR Payment Trap</option>
+                  <option value="Digital Arrest Extortion">Digital Arrest Extortion</option>
+                  <option value="Phishing Email">Phishing Email</option>
+                  <option value="Fake Payment Receipt">Fake Payment Receipt</option>
+                  <option value="General Fraud Check">General Fraud Check</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="reviewRatingSelect">Rating:</label>
+                <select id="reviewRatingSelect" class="form-control">
+                  <option value="5">★★★★★ (5/5)</option>
+                  <option value="4">★★★★☆ (4/5)</option>
+                  <option value="3">★★★☆☆ (3/5)</option>
+                  <option value="2">★★☆☆☆ (2/5)</option>
+                  <option value="1">★☆☆☆☆ (1/5)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="reviewCommentInput">Your Experience:</label>
+              <textarea id="reviewCommentInput" class="form-control" rows="2" placeholder="Tell others what happened and how ScamShield AI helped..." maxlength="400" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Submit Review</button>
+            <p class="review-storage-note">Reviews submitted here save in your browser on static hosting without fabricating fake entries.</p>
+          </form>
         </div>
       </div>
 
@@ -1128,11 +1218,11 @@
   <script>
     if (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:') {
       const cfgScript = document.createElement('script');
-      cfgScript.src = 'geminiConfig.local.js?v=6';
+      cfgScript.src = 'geminiConfig.local.js?v=7';
       cfgScript.onload = () => window.dispatchEvent(new Event('gemini-config-loaded'));
       document.head.appendChild(cfgScript);
     }
   </script>
-  <script src="geminiEngine.js?v=6"></script>
-  <script src="app.js?v=6"></script> </body>
+  <script src="geminiEngine.js?v=7"></script>
+  <script src="app.js?v=7"></script> </body>
 </html>
